@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Race Control LED Wall</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400..900&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="Styles.css">
+</head>
+<body>
+    <div class="container" id="main-container">
+        <!-- Laps info in top corners -->
+        <div class="laps-info laps-total" id="laps-total">--/--</div>
+        <div class="laps-info laps-remaining" id="laps-remaining">--</div>
+        
+        <!-- Current time in top center - now clickable -->
+        <div class="current-time-top" id="current-time-top">
+            <div class="clock-time">--:--:--</div>
+            <div class="race-location" id="race-location">
+                <span class="race-number" id="race-number">--/--</span>
+                <span id="race-location-text">Loading...</span>
+                <span class="race-local-time" id="race-local-time"></span>
+            </div>
+        </div>
+        
+        <!-- Admin Panel (overlay menu) -->
+        <div class="admin-panel" id="admin-panel">
+            <div class="admin-close" id="admin-close">✕</div>
+            <select class="control-selector" id="resolution-selector">
+                <option value="384x1080">384 × 1080</option>
+                <option value="768x1080">768 × 1080</option>
+                <option value="1152x1080">1152 × 1080</option>
+                <option value="1536x1080">1536 × 1080</option>
+                <option value="1920x1080">1920 × 1080</option>
+                <option value="1080x1920">1080 × 1920</option>
+            </select>
+            
+            <select class="control-selector" id="action-selector">
+                <option value="">-- Select Action --</option>
+                <option value="race-start">1. Race Start</option>
+                <option value="yellow">2. Yellow</option>
+                <option value="red">3. Red</option>
+                <option value="safety-car">4. Safety Car</option>
+                <option value="virtual-safetycar">5. Virtual SC</option>
+                <option value="black-flag">6. Black Flag</option>
+                <option value="finish-race">7. Finish</option>
+            </select>
+            <button class="control-selector help-button" id="help-button" type="button">Help</button> 
+        </div>
+        
+        <div class="content">
+            <!-- Error message container -->
+            <div class="error-message" id="error-message" style="display: none;">
+                <div class="error-title" id="error-title">API Connection Error</div>
+                <div class="error-details" id="error-details">Could not load F1 data from API</div>
+                <div class="retry-timer" id="retry-timer">Retrying in 5 seconds...</div>
+                <div class="retry-count" id="retry-count">Attempt 1</div>
+            </div>
+            
+            <!-- F1 ListView Container -->
+            <div class="f1-list-container">
+                <div id="list">
+                    <div class="drivers-container">
+                        Loading F1 Data…
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Race Info Container -->
+            <div class="race-info-container">
+                <div class="race-info-left" id="race-status-value">--:--:--</div>
+                <div class="race-info-right" id="next-race-info">Loading...</div>
+            </div>
+            
+            <div class="current-resolution" id="current-resolution">
+                1920 × 1080
+            </div>
+            
+            <!-- Segmented borders for blink effects -->
+            <div class="border-segments" id="border-segments"></div>
+        </div>
+    </div>
+
+    <!-- Help Modal -->
+    <div class="modal-overlay" id="help-overlay" style="display: none;"></div>
+    <div class="help-modal" id="help-modal" role="dialog" aria-hidden="true" aria-labelledby="help-title" style="display: none;">
+        <div class="help-modal-content">
+            <button class="help-close" id="help-close" aria-label="Close">✕</button>
+            <h2 id="help-title">Help</h2>
+            <p><strong>Data source:</strong> <code>https://api.openf1.org/v1</code> — we use <code>sessions</code>, <code>meetings</code>, <code>drivers</code>, <code>position</code>, <code>stints</code>, <code>laps</code> endpoints to populate the page.</p>
+            <h3>Keyboard shortcuts</h3>
+            <ul>
+                <li><strong>1</strong> — Race Start</li>
+                <li><strong>2</strong> — Yellow Flag</li>
+                <li><strong>3</strong> — Red Flag</li>
+                <li><strong>4</strong> — Safety Car</li>
+                <li><strong>5</strong> — Virtual Safety Car</li>
+                <li><strong>6</strong> — Black Flag</li>
+                <li><strong>7</strong> — Finish Race</li>
+                <li><strong>Space</strong> — Race Start</li>
+                <li><strong>,</strong> — Safety Car</li>
+                <li><strong>.</strong> — Virtual Safety Car</li>
+                <li><strong>Y / G / R / F / S / V</strong> — quick action keys</li>
+                <li><strong>Q</strong> — Cycle screen resolution</li>
+                <li><strong>Esc</strong> — Close this help</li>
+            </ul>
+
+        </div>
+    </div>
+
+<script src="javascript.js"></script> 
+</body>
+</html>

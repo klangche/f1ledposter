@@ -1,0 +1,829 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: #000;
+    color: #fff;
+    font-family: 'Orbitron', sans-serif;
+    overflow: hidden;
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    transition: filter 0.5s ease;
+}
+
+.container {
+    position: relative;
+    background-color: #000;
+    border: 1px solid #333;
+    transition: width 0.3s ease, height 0.3s ease, filter 0.5s ease;
+    overflow: hidden;
+}
+
+.grayscale {
+    filter: grayscale(100%) contrast(120%);
+}
+
+/* Current time in top center - now clickable */
+.current-time-top {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 100;
+    font-size: 24px;
+    font-weight: bold;
+    color: #ffffff;
+    font-family: 'Roboto Mono', monospace;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-width: 120px;
+    text-align: center;
+    background-color: transparent;
+    transition: color 0.5s ease;
+}
+
+.clock-time {
+    font-size: 24px;
+    line-height: 1;
+}
+
+.race-location {
+    font-size: 12px;
+    color: #0a6;
+    font-weight: normal;
+    line-height: 1;
+    margin-top: -2px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+}
+
+.race-number {
+    color: #fff;
+    font-weight: bold;
+    background-color: rgba(10, 102, 102, 0.3);
+    padding: 1px 4px;
+    border-radius: 3px;
+    font-size: 11px;
+}
+
+.race-local-time {
+    font-size: 10px;
+    color: #888;
+    font-family: 'Roboto Mono', monospace;
+}
+
+/* Laps info in top corners */
+.laps-info {
+    position: absolute;
+    top: 10px;
+    z-index: 100;
+    font-family: 'Roboto Mono', monospace;
+    font-size: 20px;
+    font-weight: bold;
+    color: #ffffff;
+}
+
+.laps-total {
+    left: 20px;
+}
+
+.laps-remaining {
+    right: 20px;
+    color: #0a6;
+}
+
+.laps-remaining.negative {
+    color: #ff4444;
+}
+
+.laps-remaining.finished {
+    color: #ffffff;
+}
+
+/* Admin Panel - overlay menu */
+.admin-panel {
+    position: absolute;
+    top: 60px;
+    left: 50%;
+    transform: translateX(-50%);
+    background-color: rgba(0, 0, 0, 0.95);
+    border: 2px solid #0a6;
+    border-radius: 6px;
+    padding: 15px;
+    z-index: 99;
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 300px;
+    box-shadow: 0 0 20px rgba(10, 102, 102, 0.5);
+}
+
+.admin-panel.open {
+    display: flex;
+    animation: slideDown 0.3s ease;
+}
+
+@keyframes slideDown {
+    from {
+        opacity: 0;
+        transform: translateX(-50%) translateY(-10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+    }
+}
+
+.control-selector {
+    background-color: #111;
+    color: #fff;
+    border: 2px solid #444;
+    padding: 8px 10px;
+    border-radius: 4px;
+    font-size: 14px;
+    font-weight: bold;
+    outline: none;
+    cursor: pointer;
+    width: 100%;
+    text-align: center;
+    font-family: 'Orbitron', sans-serif;
+}
+
+/* Help button (shares baseline with control-selector but smaller) */
+.help-button {
+    background-color: transparent;
+    border: 2px solid #0a6;
+    color: #0a6;
+    font-size: 13px;
+    padding: 6px 10px;
+    width: auto;
+}
+
+/* Modal overlay */
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(0,0,0,0.6);
+    z-index: 200;
+}
+
+/* Help modal */
+.help-modal {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 420px;
+    max-width: calc(100% - 40px);
+    background: #0a0a0a;
+    border: 2px solid #0a6;
+    color: #fff;
+    z-index: 201;
+    border-radius: 8px;
+    box-shadow: 0 0 30px rgba(0,0,0,0.8);
+}
+
+.help-modal-content {
+    position: relative;
+    padding: 18px;
+}
+
+.help-close {
+    position: absolute;
+    right: 10px;
+    top: 10px;
+    background: transparent;
+    border: none;
+    color: #fff;
+    font-size: 18px;
+    cursor: pointer;
+}
+
+.help-modal h2 {
+    margin-top: 6px;
+    margin-bottom: 8px;
+}
+
+.help-modal ul {
+    padding-left: 18px;
+}
+
+.help-modal code {
+    background: #111;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: 'Roboto Mono', monospace;
+}
+
+
+
+.control-selector:hover {
+    border-color: #666;
+    background-color: #222;
+}
+
+.control-selector:focus {
+    border-color: #0a6;
+}
+
+.content {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    position: relative;
+}
+
+.current-resolution {
+    position: absolute;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: #666;
+    font-size: 14px;
+    font-family: 'Orbitron', monospace;
+    z-index: 15;
+    font-weight: bold;
+    opacity: 1;
+    transition: opacity 0.5s ease;
+}
+
+.current-resolution.hidden {
+    opacity: 0;
+}
+
+/* Error message styling */
+.error-message {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    z-index: 20;
+    background-color: rgba(0, 0, 0, 0.9);
+    padding: 20px;
+    border: 2px solid #ff4444;
+    border-radius: 8px;
+    max-width: 80%;
+    font-family: 'Roboto Mono', monospace;
+}
+
+.error-title {
+    color: #ff4444;
+    font-size: 18px;
+    font-weight: bold;
+    margin-bottom: 10px;
+}
+
+.error-details {
+    color: #fff;
+    font-size: 14px;
+    margin-bottom: 15px;
+}
+
+.retry-timer {
+    color: #0a6;
+    font-size: 14px;
+    margin-top: 10px;
+    font-family: 'Orbitron', sans-serif;
+}
+
+.retry-count {
+    color: #aaa;
+    font-size: 12px;
+    margin-top: 5px;
+}
+
+/* F1 ListView Container */
+.f1-list-container {
+    position: absolute;
+    top: 80px; /* Changed from 50px to 80px */
+    left: 20px;
+    right: 20px;
+    bottom: 30px;
+    z-index: 10;
+    background-color: transparent;
+    border-radius: 6px;
+    padding: 10px;
+    font-family: 'Roboto Mono', monospace;
+    font-size: 14px;
+    line-height: 1.2;
+    opacity: 0.95;
+    display: flex;
+    flex-direction: column;
+}
+
+#list {
+    flex: 1;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.drivers-container {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+/* Grid model for rows */
+.row {
+    display: grid;
+    grid-template-columns: 72px 1fr;
+    grid-template-rows: auto auto;
+    column-gap: 10px;
+    padding: 2px 0;
+    border-bottom: 1px solid #222;
+    min-height: 40px;
+}
+
+.row:last-child {
+    border-bottom: none;
+}
+
+/* Position + team */
+.position-icon-container {
+    grid-row: 1 / span 2;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 100%;
+}
+
+.pos {
+    width: 30px;
+    text-align: right;
+    font-weight: bold;
+    font-size: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    height: 100%;
+    color: #ffffff;
+    transition: transform 0.3s ease, color 0.3s ease;
+}
+
+.pos.improving {
+    color: #32cd32;
+    transform: scale(1.1);
+}
+
+.pos.worsening {
+    color: #ff4444;
+    transform: scale(0.9);
+}
+
+.team-logo {
+    width: 24px;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.team-logo-img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+
+.team-name-fallback {
+    font-size: 10px;
+    color: #888;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 60px;
+    text-align: center;
+    cursor: help;
+}
+
+/* Driver main row */
+.driver-main {
+    grid-column: 2;
+    grid-row: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    height: 100%;
+}
+
+.driver-number-name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+}
+
+.num {
+    color: #aaa;
+    font-size: 14px;
+    font-weight: bold;
+    min-width: 25px;
+}
+
+.name {
+    font-weight: bold;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 15px;
+}
+
+.time {
+    min-width: 70px;
+    text-align: right;
+    font-family: 'Roboto Mono', monospace;
+    font-weight: bold;
+    font-size: 14px;
+}
+
+.pit {
+    color: #ffd700;
+    animation: pulse 1s infinite;
+}
+
+@keyframes pulse {
+    0% { opacity: 1; }
+    50% { opacity: 0.7; }
+    100% { opacity: 1; }
+}
+
+.dnf {
+    color: #ff6b6b;
+}
+
+/* Tire info */
+.tire-info {
+    grid-column: 2;
+    grid-row: 2;
+    /* align left edge of tire entries with the driver number */
+    padding-left: 0; /* start aligned with the driver number */
+    font-size: 11px;
+    color: #ccc;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tire {
+    font-weight: bold;
+    /* Color is controlled by compound-specific classes (e.g., .tire.S, .tire.I) */
+}
+
+/* Start position styling (compact, same horizontal gap as number->name) */
+.start-pos {
+    display: inline-block;
+    font-weight: bold;
+    color: #0a6;
+    margin-right: 16px; /* increased gap between Pxx and tire spans */
+    font-size: 12px;
+    line-height: 1;
+}
+    
+	/* F1-standard tire colors */
+	.tire.S { color: #ff3b3b; } /* Soft — red */
+	.tire.M { color: #ffd200; } /* Medium — yellow */
+	.tire.H { color: #ffffff; } /* Hard — white */
+	.tire.I { color: #00a65a; } /* Intermediate — green */
+	.tire.W { color: #0057b7; } /* Wet — blue */
+	/* Legacy/alternative compound codes mapped to F1 colors */
+	.tire.C { color: #ff3b3b; } /* C-series -> Soft (red) */
+	.tire.F { color: #ffd200; } /* F-series -> Medium (yellow) */
+	.tire.X { color: #0057b7; } /* X -> Wet (blue) */
+
+.start-pos.na {
+    color: #666 !important;
+}
+
+/* Race Info Container */
+.race-info-container {
+    position: absolute;
+    bottom: 10px;
+    left: 20px;
+    right: 20px;
+    height: 25px;
+    z-index: 10;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: 'Roboto Mono', monospace;
+    font-size: 14px;
+    color: #0a6;
+    background-color: transparent;
+    padding: 0;
+}
+
+.race-info-left {
+    text-align: left;
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.race-info-right {
+    text-align: right;
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.race-info-value {
+    font-weight: bold;
+    color: #fff;
+}
+
+/* Segmented border frames */
+.border-segments {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.border-segment {
+    position: absolute;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    z-index: 1;
+    background-color: transparent;
+}
+
+.side-segment {
+    width: 10px;
+    height: calc(100% - 20px);
+    z-index: 5;
+}
+
+.left-segment {
+    left: 0;
+}
+
+.right-segment {
+    right: 0;
+}
+
+.top-bottom-segment {
+    height: 10px;
+    width: 100%;
+    z-index: 3;
+}
+
+.top-segment {
+    top: 0;
+}
+
+.bottom-segment {
+    bottom: 0;
+}
+
+.border-segment.active {
+    opacity: 1;
+    box-shadow: 0 0 15px currentColor;
+}
+
+/* Close button for admin panel */
+.admin-close {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 20px;
+    height: 20px;
+    background: #111;
+    border: 1px solid #444;
+    border-radius: 3px;
+    color: #0a6;
+    font-size: 14px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.admin-close:hover {
+    background: #222;
+    border-color: #0a6;
+}
+
+/* Responsive adjustments */
+@media (max-width: 800px) {
+    .current-time-top {
+        font-size: 18px;
+        top: 8px;
+        min-width: 100px;
+    }
+    
+    .clock-time {
+        font-size: 18px;
+    }
+    
+    .race-location {
+        font-size: 10px;
+    }
+    
+    .race-number {
+        font-size: 9px;
+    }
+    
+    .race-local-time {
+        font-size: 9px;
+    }
+    
+    .laps-info {
+        font-size: 16px;
+    }
+    
+    .laps-total {
+        left: 10px;
+    }
+    
+    .laps-remaining {
+        right: 10px;
+    }
+    
+    .admin-panel {
+        min-width: 250px;
+        padding: 12px;
+    }
+    
+    .control-selector {
+        font-size: 12px;
+        padding: 6px 8px;
+    }
+    
+    .error-message {
+        padding: 15px;
+    }
+    
+    .error-title {
+        font-size: 16px;
+    }
+    
+    .error-details {
+        font-size: 12px;
+    }
+    
+    .f1-list-container {
+        font-size: 12px;
+        top: 70px; /* Changed from 40px to 70px */
+        left: 10px;
+        right: 10px;
+        padding: 8px;
+        bottom: 25px;
+    }
+    
+    .row {
+        min-height: 34px;
+        grid-template-columns: 56px 1fr;
+        column-gap: 8px;
+    }
+    
+    .pos { 
+        width: 26px; 
+        font-size: 17px; 
+    }
+    .team-logo { 
+        width: 20px; 
+    }
+    .team-name-fallback { 
+        font-size: 9px; 
+        max-width: 50px; 
+    }
+    .num { 
+        font-size: 12px; 
+        min-width: 22px; 
+    }
+    .name { 
+        font-size: 13px; 
+    }
+    .time { 
+        min-width: 60px; 
+        font-size: 12px; 
+    }
+    .tire-info { 
+        font-size: 10px; 
+    }
+    
+    .race-info-container {
+        left: 10px;
+        right: 10px;
+        font-size: 12px;
+        height: 20px;
+    }
+}
+
+@media (max-width: 400px) {
+    .current-time-top {
+        font-size: 16px;
+        top: 6px;
+        min-width: 90px;
+    }
+    
+    .clock-time {
+        font-size: 16px;
+    }
+    
+    .race-location {
+        font-size: 9px;
+    }
+    
+    .race-number {
+        font-size: 8px;
+    }
+    
+    .race-local-time {
+        font-size: 8px;
+    }
+    
+    .laps-info {
+        font-size: 14px;
+    }
+    
+    .admin-panel {
+        min-width: 200px;
+        padding: 10px;
+    }
+    
+    .control-selector {
+        font-size: 11px;
+        padding: 5px 6px;
+    }
+    
+    .error-message {
+        padding: 12px;
+    }
+    
+    .error-title {
+        font-size: 14px;
+    }
+    
+    .error-details {
+        font-size: 11px;
+    }
+    
+    .f1-list-container {
+        font-size: 11px;
+        top: 65px; /* Changed from 35px to 65px */
+        padding: 6px;
+        bottom: 20px;
+    }
+    
+    .row {
+        min-height: 30px;
+        grid-template-columns: 50px 1fr;
+        column-gap: 6px;
+    }
+    
+    .pos { 
+        width: 22px; 
+        font-size: 15px; 
+    }
+    .team-logo { 
+        width: 18px; 
+    }
+    .team-name-fallback { 
+        font-size: 8px; 
+        max-width: 40px; 
+    }
+    .num { 
+        font-size: 11px; 
+        min-width: 20px; 
+    }
+    .name { 
+        font-size: 11px; 
+    }
+    .time { 
+        min-width: 50px; 
+        font-size: 11px; 
+    }
+    .tire-info { 
+        font-size: 9px; 
+    }
+    
+    .race-info-container {
+        padding: 0;
+        height: 18px;
+    }
+}

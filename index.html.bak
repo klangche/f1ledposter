@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Race Control LED Wall</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400..900&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="Styles.css">
+</head>
+<body>
+    <div class="container" id="main-container">
+        <!-- Laps info in top corners -->
+        <div class="laps-info laps-total" id="laps-total">--/--</div>
+        <div class="laps-info laps-remaining" id="laps-remaining">--</div>
+        
+        <!-- Current time in top center - now clickable -->
+        <div class="current-time-top" id="current-time-top">
+            <div class="clock-time">--:--:--</div>
+            <div class="race-location" id="race-location">
+                <span class="race-number" id="race-number">--/--</span>
+                <span id="race-location-text">Loading...</span>
+                <span class="race-local-time" id="race-local-time"></span>
+            </div>
+        </div>
+        
+        <!-- Admin Panel (overlay menu) -->
+        <div class="admin-panel" id="admin-panel">
+            <div class="admin-close" id="admin-close">✕</div>
+            <select class="control-selector" id="resolution-selector">
+                <option value="384x1080">384 × 1080</option>
+                <option value="768x1080">768 × 1080</option>
+                <option value="1152x1080">1152 × 1080</option>
+                <option value="1536x1080">1536 × 1080</option>
+                <option value="1920x1080">1920 × 1080</option>
+                <option value="1080x1920">1080 × 1920</option>
+            </select>
+            
+            <select class="control-selector" id="action-selector">
+                <option value="">-- Select Action --</option>
+                <option value="race-start">1. Race Start</option>
+                <option value="yellow">2. Yellow</option>
+                <option value="red">3. Red</option>
+                <option value="safety-car">4. Safety Car</option>
+                <option value="virtual-safetycar">5. Virtual SC</option>
+                <option value="black-flag">6. Black Flag</option>
+                <option value="finish-race">7. Finish</option>
+            </select>
+        </div>
+        
+        <div class="content">
+            <!-- Error message container -->
+            <div class="error-message" id="error-message" style="display: none;">
+                <div class="error-title" id="error-title">API Connection Error</div>
+                <div class="error-details" id="error-details">Could not load F1 data from API</div>
+                <div class="retry-timer" id="retry-timer">Retrying in 5 seconds...</div>
+                <div class="retry-count" id="retry-count">Attempt 1</div>
+            </div>
+            
+            <!-- F1 ListView Container -->
+            <div class="f1-list-container">
+                <div id="list">
+                    <div class="drivers-container">
+                        Loading F1 Data…
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Race Info Container -->
+            <div class="race-info-container">
+                <div class="race-info-left" id="race-status-value">--:--:--</div>
+                <div class="race-info-right" id="next-race-info">Loading...</div>
+            </div>
+            
+            <div class="current-resolution" id="current-resolution">
+                1920 × 1080
+            </div>
+            
+            <!-- Segmented borders for blink effects -->
+            <div class="border-segments" id="border-segments"></div>
+        </div>
+    </div>
+
+<script src="javascript.js"></script>
+</body>
+</html>        // Function to update race status
+        async function updateRaceStatus() {
+            try {
+                const session = await getLatestRaceSession();
+                if (session) {
+                    const now = new Date();
+                    const sessionStart = new Date(session.date_start);
+                    const sessionEnd = new Date(session.date_end);
+                    
+                    currentSessionEnd = sessionEnd;
+                    
+                    if (now < sessionStart) {
+                        const diffMs = sessionStart - now;
+                        const hours = Math.floor(diffMs / (1000 * 60 * 60));
+                        const minutes = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+                        const seconds = Math.floor((diffMs % (1000 * 60)) / 1000);
+                        
+                        raceStatusElement.textContent = `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+                        currentSessionStatus = 'NO_SESSION';
+                    } else if (now <= sessionEnd) {
+                        raceStatusElement.textContent = "IN PROGRESS";
+                        currentSessionStatus = 'RACE_IN_PROGRESS';
+                    } else {
+                        raceStatusElement.textContent = "FINISHED";
+                        currentSessionStatus = 'NO_SESSION';
+                    }
+                } else {
+                    raceStatusElement.textContent = "NO SESSION";
+                    currentSessionStatus = 'NO_SESSION';
+                }
+                
+                updateClockColor();
+            } catch (error) {
+                console.error("Error updating race status:", error);
+                raceStatusElement.textContent = "API ERROR";
+                currentSessionStatus = 'NO_SESSION';
+                updateClockColor();
+            }
+        }
+
+        // Function to update next race info
+        async function updateNextRaceInfo() {
+            try {
+                const sessions = await getSessions();
+                const meetings = await getMeetings();
+                
+                if (!sessions || !meetings) {
+                    nextRaceInfoElement.textContent = "API Error";
+                    return;
+                }
+                
+                const now = new Date();
+                const futureSessions = sessions.filter(s => {
+                    const sessionDate = new Date(s.date_start);
+                    return sessionDate > now && s.session_type === "Race";
+                });
+                
+                if (futureSessions.length === 0) {
+                    nextRaceInfoElement.textContent = "Season Complete";
+                    return;
+                }
+                
+                futureSessions.sort((a, b) => new Date(a.date_start) - new Date(b.date_start));
+                const nextRace = futureSessions[0];
+                const raceMeeting = meetings.find(m => m.meeting_key === nextRace.meeting_key);
+                
+                const timeStr = calculateTimeUntilNextRace(nextRace.date_start);
+                let location = "TBD";
+                
+                if (raceMeeting) {
+                    if (raceMeeting.meeting_name) {
+                        location = raceMeeting.meeting_name.replace('Grand Prix', '').trim();
+                        location = location.replace(/\(.*\)/, '').trim();
+                    } else if (raceMeeting.circuit_short_name) {
+                        location = raceMeeting.circuit_short_name;
+                    }
+                }
+                
+                nextRaceInfoElement.textContent = `${timeStr} | ${location}`;
+            } catch (error) {
+                console.error("Error updating next race info:", error);
+                nextRaceInfoElement.textContent = "API Error | Next Race";
+            }
+        }
+
+        // Helper function to calculate time until next race
+        function calculateTimeUntilNextRace(dateStart) {
+            const now = new Date();
+            const raceDate = new Date(dateStart);
+            const diffMs = raceDate - now;
+            
+            if (diffMs <= 0) return "RACE START";
+            
+            const days = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+            const hours = Math.floor((diffMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+            
+            if (days > 0) {
+                return `${days}d ${hours.toString().padStart(2, '0')}h`;
+            } else {
+                const minutes = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+                const seconds = Math.floor((diffMs % (1000 * 60)) / 1000);
+                return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+            }
+        }
+
+        // Function to get driver start positions
+        async function getDriverStartPositions(sessionKey) {
+            try {
+                const firstLapPositions = await fetch(`${API}/position?session_key=${sessionKey}&lap_number=1`).then(r => r.json());
+                
+                const startPositions = {};
+                let hasValidData = false;
+                
+                if (firstLapPositions && firstLapPositions.length > 0) {
+                    firstLapPositions.forEach(pos => {
+                        if (pos.driver_number && pos.position) {
+                            startPositions[pos.driver_number] = pos.position;
+                            hasValidData = true;
+                        }
+                    });
+                }
+                
+                if (!hasValidData) {
+                    throw new Error("No valid start position data");
+                }
+                
+                return startPositions;
+            } catch (error) {
+                console.warn("Could not get start positions:", error);
+                return null;
+            }
+        }
+
+        // Load F1 data with retry logic
+        async function loadF1Data() {
+            dataLoadAttempts++;
+            
+            try {
+                const session = await getLatestRaceSession();
+                
+                if (!session) {
+                    throw new Error("No active session found");
+                }
+                
+                const key = session.session_key;
+                currentSessionKey = key;
+                currentSessionEnd = new Date(session.date_end);
+                
+                // Check if race is finished
+                const now = new Date();
+                const isRaceFinished = now > currentSessionEnd;
+                
+                // Get start positions
+                const startPositions = await getDriverStartPositions(key);
+                
+                if (!startPositions) {
+                    hasValidStartPositions = false;
+                } else {
+                    hasValidStartPositions = true;
+                    driverStartPositions = startPositions;
+                }
+                
+                // Fetch data
+                const [drivers, positions, stints] = await Promise.all([
+                    fetch(`${API}/drivers?session_key=${key}`).then(r => {
+                        if (!r.ok) throw new Error(`Drivers API: ${r.status}`);
+                        return r.json();
+                    }),
+                    fetch(`${API}/position?session_key=${key}`).then(r => {
+                        if (!r.ok) throw new Error(`Positions API: ${r.status}`);
+                        return r.json();
+                    }),
+                    fetch(`${API}/stints?session_key=${key}`).then(r => {
+                        if (!r.ok) throw new Error(`Stints API: ${r.status}`);
+                        return r.json();
+                    })
+                ]);
+
+                if (!drivers || drivers.length === 0 || !positions || positions.length === 0) {
+                    throw new Error("No driver data available");
+                }
+
+                const posMap = {};
+                positions.forEach(p => {
+                    if (!posMap[p.driver_number] || p.date > posMap[p.driver_number].date) {
+                        posMap[p.driver_number] = p;
+                    }
+                });
+
+                const stintMap = {};
+                stints.forEach(s => {
+                    if (!stintMap[s.driver_number]) stintMap[s.driver_number] = [];
+                    stintMap[s.driver_number].push(s);
+                });
+
+                const ordered = drivers
+                    .filter(d => posMap[d.driver_number])
+                    .sort((a, b) =>
+                        posMap[a.driver_number].position -
+                        posMap[b.driver_number].position
+                    );
+
+                // Success
+                hideErrorMessage();
+                renderF1List(ordered, posMap, stintMap, {}, {});
+                dataLoadAttempts = 0;
+                
+                // Update laps
+                await updateLapsFromAPI();
+                
+            } catch (error) {
+                console.error("Error loading F1 data:", error);
+                
+                // Reset laps
+                currentLap = 0;
+                totalLaps = 0;
+                updateLapsDisplay();
+                
+                if (retryCountdownTimer) {
+                    clearInterval(retryCountdownTimer);
+                }
+                
+                showErrorMessage(
+                    "API Connection Error", 
+                    `Could not load F1 data: ${error.message}`, 
+                    5
+                );
+                
+                driversContainer.innerHTML = '<div class="row">API Error - No data available</div>';
+            }
+        }
+
+        // Function to get team logo path
+        function getTeamLogoPath(teamName) {
+            if (!teamName) return null;
+            
+            let logoBaseName = null;
+            
+            if (teamLogos[teamName]) {
+                logoBaseName = teamLogos[teamName];
+            } else {
+                for (const [key, value] of Object.entries(teamLogos)) {
+                    if (teamName.toLowerCase().includes(key.toLowerCase()) || 
+                        key.toLowerCase().includes(teamName.toLowerCase())) {
+                        logoBaseName = value;
+                        break;
+                    }
+                }
+            }
+            
+            if (!logoBaseName) return null;
+            
+            return `teamLogos/${logoBaseName}.svg`;
+        }
+
+        // Function to create team logo HTML
+        function createTeamLogoHtml(teamName) {
+            const logoPath = getTeamLogoPath(teamName);
+            let teamLogoHtml = '';
+            
+            if (logoPath) {
+                const baseName = logoPath.replace('teamLogos/', '').replace('.svg', '');
+                const pngPath = `teamLogos/${baseName}.png`;
+                
+                teamLogoHtml = `
+                    <div class="team-logo" title="Team: ${teamName}">
+                        <img src="${logoPath}" alt="${teamName}" class="team-logo-img" 
+                             onerror="this.onerror=null; this.src='${pngPath}'; this.onerror=function(){this.parentElement.innerHTML='<div class=\\'team-name-fallback\\' title=\\'Team: ${teamName}\\'>${teamName}</div>'};">
+                    </div>
+                `;
+            } else {
+                teamLogoHtml = `
+                    <div class="team-logo" title="Team: ${teamName}">
+                        <div class="team-name-fallback">${teamName}</div>
+                    </div>
+                `;
+            }
+            
+            return teamLogoHtml;
+        }
+
+        // Get tire compound abbreviation
+        function getTireAbbreviation(compound) {
+            if (!compound) return "?";
+            
+            if (compound.startsWith('C') || compound.startsWith('F') || compound.startsWith('X')) {
+                return compound.charAt(0);
+            }
+            
+            return compound.charAt(0).toUpperCase();
+        }
+
+        // Render F1 list
+        function renderF1List(drivers, posMap, stintMap, intervalMap, inPit) {
+            driversContainer.innerHTML = '';
+
+            if (drivers.length === 0) {
+                driversContainer.innerHTML = '<div class="row">No driver data available</div>';
+                return;
+            }
+
+            const currentPositions = {};
+            
+            let prevMs = null;
+            
+            drivers.forEach((d, index) => {
+                const pos = posMap[d.driver_number];
+                if (!pos) return;
+                
+                currentPositions[d.driver_number] = pos.position;
+                
+                const row = document.createElement('div');
+                row.className = 'row';
+                row.dataset.driverNumber = d.driver_number;
+
+                let displayTime = "0.0.000";
+                let isDNF = pos.status === 'DNF';
+                let isPIT = inPit[d.driver_number] || false;
+
+                if (isDNF) {
+                    displayTime = "DNF";
+                } else if (isPIT) {
+                    displayTime = "PIT";
+                } else if (index === 0) {
+                    displayTime = "0.0.000";
+                    prevMs = timeToMs(pos.lap_time) || 0;
+                } else {
+                    if (pos.lap_time && prevMs !== null) {
+                        const currentMs = timeToMs(pos.lap_time);
+                        if (currentMs > 0) {
+                            displayTime = msToGap(currentMs - prevMs);
+                            prevMs = currentMs;
+                        } else {
+                            displayTime = "+?.??";
+                        }
+                    } else {
+                        displayTime = "+?.??";
+                    }
+                }
+
+                const stints = stintMap[d.driver_number] || [];
+                let stintText = "";
+                
+                if (!hasValidStartPositions) {
+                    stintText += `<span class="start-pos na">n/a</span>`;
+                } else {
+                    const startPos = driverStartPositions[d.driver_number];
+                    if (startPos) {
+                        stintText += `<span class="start-pos">P${String(startPos).padStart(2, "0")}</span>`;
+                    } else {
+                        stintText += `<span class="start-pos na">n/a</span>`;
+                    }
+                }
+                
+                if (stints.length > 0) {
+                    stintText += stints.map(s => {
+                        const laps = s.lap_end ? (s.lap_end - s.lap_start + 1) : 1;
+                        const compound = s.compound || "?";
+                        const compoundAbbr = getTireAbbreviation(compound);
+                        const colorClass = compound.charAt(0).toUpperCase();
+                        return `<span class="tire ${colorClass}">${compoundAbbr}${String(laps).padStart(2, "0")}</span>`;
+                    }).join(", ");
+                } else {
+                    stintText += "No stint data";
+                }
+
+                const teamLogoHtml = createTeamLogoHtml(d.team_name);
+                
+                let positionAnimationClass = '';
+                if (lastDriverPositions[d.driver_number]) {
+                    const lastPos = lastDriverPositions[d.driver_number];
+                    const currentPos = pos.position;
+                    
+                    if (currentPos < lastPos) {
+                        positionAnimationClass = 'improving';
+                    } else if (currentPos > lastPos) {
+                        positionAnimationClass = 'worsening';
+                    }
+                }
+
+                row.innerHTML = `
+                    <div class="position-icon-container">
+                        <div class="pos ${positionAnimationClass}">${String(pos.position).padStart(2, "0")}</div>
+                        ${teamLogoHtml}
+                    </div>
+                    <div class="driver-main">
+                        <div class="driver-number-name">
+                            <div class="num">${String(d.driver_number).padStart(2, "0")}</div>
+                            <div class="name">${d.last_name}.${d.first_name ? d.first_name[0] : ''}</div>
+                        </div>
+                        <div class="time ${isDNF ? "dnf" : ""} ${isPIT ? "pit" : ""}">${displayTime}</div>
+                    </div>
+                    <div class="tire-info">
+                        ${stintText}
+                    </div>
+                `;
+
+                driversContainer.appendChild(row);
+                
+                if (isPIT) {
+                    handlePitTimer(d.driver_number, row);
+                }
+                
+                if (positionAnimationClass) {
+                    setTimeout(() => {
+                        const posElement = row.querySelector('.pos');
+                        if (posElement) {
+                            posElement.classList.remove(positionAnimationClass);
+                        }
+                    }, 300);
+                }
+            });
+            
+            lastDriverPositions = currentPositions;
+        }
+
+        // Initialize everything
+        window.addEventListener('load', function() {
+            initializeResolution();
+            updateCurrentTime();
+            updateRaceLocation();
+            updateRaceStatus();
+            updateNextRaceInfo();
+            loadF1Data();
+            
+            showResolutionTemporarily();
+            
+            setInterval(updateCurrentTime, 1000);
+            setInterval(updateRaceStatus, 1000);
+            setInterval(updateNextRaceInfo, 60000);
+            setInterval(updateRaceLocation, 60000);
+            setInterval(updateRaceLocalTime, 1000); // Update race local time every second
+            
+            // Update laps every 10 seconds
+            setInterval(async () => {
+                if (currentSessionKey) {
+                    await updateLapsFromAPI();
+                }
+            }, 10000);
+        });
+
+        window.addEventListener('resize', function() {
+            if (!localStorage.getItem('selectedResolution')) {
+                const closest = findClosestResolution();
+                applyResolution(closest);
+            }
+        });
+    </script>
+</body>
+</html>
